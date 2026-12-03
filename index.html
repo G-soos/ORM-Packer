@@ -617,7 +617,12 @@
     // Value scale shown in the UI: '01' (0–1, like engines / Blender / Substance) or '255' (8-bit, like Photoshop).
     // Data is always stored as 0–255; 3 decimals keep every 8-bit level distinct (1/255 ≈ 0.0039).
     let units = '01';
-    const fmtV = (v, dec = 3) => units === '255' ? String(v) : String(+(v / 255).toFixed(dec));
+    // Shortest decimal that maps back to the same 8-bit level: 128 -> "0.5", 64 -> "0.25", 127 -> "0.498"
+    const fmtV = (v, dec = 3) => {
+        if (units === '255') return String(v);
+        for (let i = 0; i < dec; i++) { const x = +(v / 255).toFixed(i); if (Math.round(x * 255) === v) return String(x); }
+        return String(+(v / 255).toFixed(dec));
+    };
     // Accepts "0.5" or "0,5"; returns null while the text is not a number yet (e.g. empty)
     const parseV = (str) => {
         const x = parseFloat(String(str).trim().replace(',', '.'));
