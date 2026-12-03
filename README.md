@@ -49,7 +49,8 @@ Switching the target re-routes the maps you already loaded, so a Roughness map m
 ### 🎨 Packer
 - One color-coded square per channel showing exactly what goes into it (map or solid value, after adjustments)
 - Load maps by clicking a square, drag & drop, dropping several files anywhere, or **Ctrl+V**
-- No map? Use a solid value (0–255) with a hint of what it means (e.g. *0 · Dielectric*)
+- No map? Use a solid value with a hint of what it means (e.g. *0 · Dielectric*)
+- Values shown from **0 to 1** like in game engines, or **0–255** (8-bit) with one click; the output is identical
 - Choose which part of the source image to read: Gray / R / G / B / A
 - **Invert** and **Levels** (output min/max) on every channel
 - Size badge per map, with a warning when sizes differ

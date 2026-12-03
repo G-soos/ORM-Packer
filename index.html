@@ -114,6 +114,7 @@
         .view-btn[data-view="b"][aria-pressed="true"] { background-color: #1d4ed8; }
         .view-btn[data-view="a"][aria-pressed="true"] { background-color: #6b7280; }
         .view-btn[aria-pressed="true"] { color: #fff !important; }
+        .units-btn[aria-pressed="true"] { background-color: #2563eb; color: #fff; }
         /* 2×2 "side" layout: big tile on the left, controls in a column on the right */
         #slotGrid.side .slot-body {
             display: grid;
@@ -240,7 +241,7 @@
     { "@type": "Question", "name": "What is an ORM texture?",
       "acceptedAnswer": { "@type": "Answer", "text": "An ORM texture stores three grayscale PBR maps in one image: Ambient Occlusion in the red channel, Roughness in the green channel and Metallic in the blue channel. It saves texture memory and samplers in game engines." } },
     { "@type": "Question", "name": "How do I turn a Roughness map into Smoothness?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Smoothness is the inverse of roughness (255 minus the value). Enable Invert on the channel. When a file named like _Roughness is loaded into a Smoothness channel, the tool inverts it automatically." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Smoothness is the inverse of roughness (1 minus the value). Enable Invert on the channel. When a file named like _Roughness is loaded into a Smoothness channel, the tool inverts it automatically." } },
     { "@type": "Question", "name": "Are my textures uploaded to a server?",
       "acceptedAnswer": { "@type": "Answer", "text": "No. All processing happens locally in your browser. Your images never leave your computer." } },
     { "@type": "Question", "name": "Why does my packed texture look wrong in the engine?",
@@ -295,6 +296,10 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <label for="presetSelect" class="text-sm font-semibold text-white">Target</label>
                         <select id="presetSelect" class="flex-1 min-w-[12rem] bg-gray-700 border border-gray-600 text-white text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2"></select>
+                        <div class="flex rounded-lg border border-gray-600 overflow-hidden text-xs shrink-0" role="group" aria-label="Value scale" title="How values are shown: 0–1 (engines, Blender, Substance) or 0–255 (8-bit, Photoshop). The image is the same either way.">
+                            <button type="button" class="units-btn px-2 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300" data-units="01" aria-pressed="true">0–1</button>
+                            <button type="button" class="units-btn px-2 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 border-l border-gray-600" data-units="255" aria-pressed="false">0–255</button>
+                        </div>
                         <button id="resetAllButton" type="button" class="text-xs text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 border border-gray-600 rounded-lg px-2 py-2" title="Remove all loaded maps and reset values">Reset</button>
                     </div>
                     <p class="text-[11px] text-gray-500">Click or drop a map on a channel. Drop several at once to assign them by name. <kbd class="text-gray-400">Ctrl+V</kbd> pastes into the channel under the cursor.</p>
@@ -448,7 +453,7 @@
     <ol>
         <li><strong>Choose a target</strong> — Unreal/Godot/glTF ORM, Unity HDRP Mask Map, Unity URP/Built-in Metallic, or Custom. The channels relabel themselves.</li>
         <li><strong>Load your maps</strong> — drop all of them at once anywhere on the page; they are matched by file name suffix (<code>_AO</code>, <code>_Occlusion</code>, <code>_Roughness</code>, <code>_Metallic</code>, <code>_Smoothness</code>, <code>_Gloss</code>, <code>_Height</code>, <code>_Detail</code>…). You can also click a channel square, drag a file onto it, or hover a channel and paste with <kbd>Ctrl+V</kbd>.</li>
-        <li><strong>Missing a map?</strong> Use a solid value instead (e.g. Metallic = 0 for non-metals, Occlusion = 255 for no occlusion).</li>
+        <li><strong>Missing a map?</strong> Use a solid value instead (e.g. Metallic = 0 for non-metals, Occlusion = 1 for no occlusion). Values are shown from 0 to 1 like in game engines; switch to <em>0–255</em> next to the Target if you prefer 8-bit values.</li>
         <li><strong>Roughness ↔ Smoothness</strong> — enable <em>Invert</em>. It is switched on automatically when a Roughness file lands in a Smoothness channel (and vice versa).</li>
         <li><strong>Adjust a channel</strong> &mdash; every channel has <em>Invert</em> and <em>Levels</em> (output min/max), e.g. to make a roughness map less glossy by raising its minimum. The square shows the result.</li>
         <li><strong>Pick the output size</strong> (longest side — non-square textures keep their aspect ratio) and download. The PNG is written losslessly, pixel-exact, including the alpha channel.</li>
@@ -500,7 +505,7 @@
     </details>
     <details>
         <summary>How do I turn a Roughness map into Smoothness?</summary>
-        <p>Smoothness is the inverse of roughness (255 minus the value). Enable Invert on the channel. When a file named like <code>_Roughness</code> is loaded into a Smoothness channel, the tool inverts it automatically.</p>
+        <p>Smoothness is the inverse of roughness (1 minus the value). Enable Invert on the channel. When a file named like <code>_Roughness</code> is loaded into a Smoothness channel, the tool inverts it automatically.</p>
     </details>
     <details>
         <summary>Are my textures uploaded to a server?</summary>
@@ -609,6 +614,22 @@
     const sourceOf = (k) => state.slots[k].sourceId ? state.library.get(state.slots[k].sourceId) : null;
     const slotActive = (k) => k !== 'a' || state.alpha;
     const clamp255 = (v) => Math.min(255, Math.max(0, parseInt(v, 10) || 0));
+    // Value scale shown in the UI: '01' (0–1, like engines / Blender / Substance) or '255' (8-bit, like Photoshop).
+    // Data is always stored as 0–255; 3 decimals keep every 8-bit level distinct (1/255 ≈ 0.0039).
+    let units = '01';
+    const fmtV = (v, dec = 3) => units === '255' ? String(v) : String(+(v / 255).toFixed(dec));
+    // Accepts "0.5" or "0,5"; returns null while the text is not a number yet (e.g. empty)
+    const parseV = (str) => {
+        const x = parseFloat(String(str).trim().replace(',', '.'));
+        if (isNaN(x)) return null;
+        return Math.min(255, Math.max(0, Math.round(units === '255' ? x : x * 255)));
+    };
+    // Arrow keys on a value field: ±0.01 (0–1) or ±1 (0–255); Shift = ×10
+    const stepV = (cur, dir, big) => {
+        const one = units === '01', d = (one ? 0.01 : 1) * (big ? 10 : 1) * dir;
+        const next = parseV(String((one ? cur / 255 : cur) + d));
+        return next === cur ? Math.min(255, Math.max(0, cur + dir)) : next;
+    };
     const levelsDefault = (sl) => sl.lo === 0 && sl.hi === 255;
 
     // 256-entry table: invert first, then remap 0..255 to lo..hi
@@ -694,7 +715,7 @@
     function saveSettings() {
         try {
             localStorage.setItem('ormPacker.settings', JSON.stringify({
-                preset: state.preset, size: $('outputSize').value, filter: state.filter
+                preset: state.preset, size: $('outputSize').value, filter: state.filter, units
             }));
         } catch { /* storage unavailable */ }
     }
@@ -1205,9 +1226,9 @@
         <button id="lvReset-${k}" type="button" class="w-5 h-5 rounded hover:bg-gray-700 text-gray-300 leading-none" title="Reset to 0–255">↺</button>
         <button id="lvClose-${k}" type="button" class="w-5 h-5 rounded hover:bg-gray-700 text-gray-300 leading-none" title="Close (Esc)">✕</button>
       </div>
-      <label class="flex items-center justify-between gap-1 mt-0.5"><span class="text-gray-400">Min</span><input id="lo-${k}" type="number" min="0" max="255" class="channel-input-number text-gray-200" style="width:2.9rem"></label>
+      <label class="flex items-center justify-between gap-1 mt-0.5"><span class="text-gray-400">Min</span><input id="lo-${k}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="channel-input-number text-gray-200" style="width:3.5rem"></label>
       <input id="loR-${k}" type="range" min="0" max="255" class="w-full h-1" aria-label="Min">
-      <label class="flex items-center justify-between gap-1"><span class="text-gray-400">Max</span><input id="hi-${k}" type="number" min="0" max="255" class="channel-input-number text-gray-200" style="width:2.9rem"></label>
+      <label class="flex items-center justify-between gap-1"><span class="text-gray-400">Max</span><input id="hi-${k}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="channel-input-number text-gray-200" style="width:3.5rem"></label>
       <input id="hiR-${k}" type="range" min="0" max="255" class="w-full h-1" aria-label="Max">
       <div id="lvBar-${k}" class="h-1.5 rounded mt-auto"></div>
     </div>
@@ -1221,7 +1242,7 @@
     </div>
     <div id="solidRow-${k}" class="flex items-center gap-1 min-h-[1.5rem]">
       <input id="range-${k}" type="range" min="0" max="255" class="flex-1 min-w-0 h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer" style="accent-color:${s.accent}" title="Solid value">
-      <input id="num-${k}" type="number" min="0" max="255" class="channel-input-number text-gray-200" style="width:3.2rem">
+      <input id="num-${k}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="channel-input-number text-gray-200" style="width:3.5rem">
     </div>
     <div class="btn-row grid grid-cols-2 gap-1">
       <button id="inv-${k}" type="button" class="tool-btn" aria-pressed="false" title="Invert (255 − value), e.g. Roughness ↔ Smoothness">⇅ Invert</button>
@@ -1279,20 +1300,27 @@
             if (e.key === 'Escape') { state.slots[k].levelsOpen = false; renderLevels(k); $('lvBtn-' + k).focus(); }
         });
 
-        const onValue = (v) => {
-            const val = clamp255(v);
+        const onValue = (val) => {
             state.slots[k].value = val;
             $('range-' + k).value = val;
-            if (document.activeElement !== $('num-' + k)) $('num-' + k).value = val;
+            if (document.activeElement !== $('num-' + k)) $('num-' + k).value = fmtV(val);
             drawTile(k);
             scheduleProcess();
         };
-        $('range-' + k).addEventListener('input', (e) => onValue(e.target.value));
-        $('num-' + k).addEventListener('input', (e) => onValue(e.target.value));
-        $('num-' + k).addEventListener('blur', () => { $('num-' + k).value = state.slots[k].value; });
+        $('range-' + k).addEventListener('input', (e) => onValue(clamp255(e.target.value)));
+        $('num-' + k).addEventListener('input', (e) => { const v = parseV(e.target.value); if (v !== null) onValue(v); });
+        $('num-' + k).addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            const v = stepV(state.slots[k].value, e.key === 'ArrowUp' ? 1 : -1, e.shiftKey);
+            $('num-' + k).value = fmtV(v); onValue(v);
+        });
+        $('num-' + k).addEventListener('blur', () => { $('num-' + k).value = fmtV(state.slots[k].value); });
 
         const onLevel = (which, v, fromNumber) => {
-            state.slots[k][which] = clamp255(v);
+            const val = fromNumber ? parseV(v) : clamp255(v);
+            if (val === null) return;
+            state.slots[k][which] = val;
             renderLevels(k, fromNumber);
             drawTile(k);
             scheduleProcess();
@@ -1300,7 +1328,13 @@
         ['lo', 'hi'].forEach(which => {
             const el = $(which + '-' + k);
             el.addEventListener('input', (e) => onLevel(which, e.target.value, true));
-            el.addEventListener('blur', () => { el.value = state.slots[k][which]; });
+            el.addEventListener('blur', () => { el.value = fmtV(state.slots[k][which]); });
+            el.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                e.preventDefault();
+                el.value = fmtV(stepV(state.slots[k][which], e.key === 'ArrowUp' ? 1 : -1, e.shiftKey));
+                onLevel(which, el.value, true);
+            });
             $(which + 'R-' + k).addEventListener('input', (e) => onLevel(which, e.target.value, false));
         });
 
@@ -1356,7 +1390,7 @@
             const t = typeOf(k), info = typeInfo(t);
             const hint = t === 'unused' ? 'Unused' : (info.lo ? (v >= 128 ? info.hi : info.lo) : '');
             const color = v >= 140 ? 'text-gray-900' : 'text-gray-200';
-            text.innerHTML = `<span class="text-xl font-bold ${color}">${v}</span>` + (hint ? `<span class="text-[10px] ${color} opacity-80">${hint}</span>` : '');
+            text.innerHTML = `<span class="text-xl font-bold ${color}">${fmtV(v)}</span>` + (hint ? `<span class="text-[10px] ${color} opacity-80">${hint}</span>` : '');
         }
     }
 
@@ -1366,14 +1400,24 @@
         $('levels-' + k).classList.toggle('hidden', !sl.levelsOpen);
         $('lvBtn-' + k).setAttribute('aria-pressed', String(sl.levelsOpen || !def));
         $('lvBtn-' + k).setAttribute('aria-expanded', String(sl.levelsOpen));
-        $('lvBtn-' + k).textContent = def ? 'Levels' : `${sl.lo}–${sl.hi}`;
+        $('lvBtn-' + k).textContent = def ? 'Levels' : `${fmtV(sl.lo, 2)}–${fmtV(sl.hi, 2)}`;
         $('lvBtn-' + k).title = def ? 'Output levels: remap the channel to a min–max range' : 'Levels active — click to edit, double-click to reset';
         $('loR-' + k).value = sl.lo;
         $('hiR-' + k).value = sl.hi;
-        if (!fromNumber) { $('lo-' + k).value = sl.lo; $('hi-' + k).value = sl.hi; }
+        if (!fromNumber) { $('lo-' + k).value = fmtV(sl.lo); $('hi-' + k).value = fmtV(sl.hi); }
         $('lvBar-' + k).style.background = `linear-gradient(to right, rgb(${sl.lo},${sl.lo},${sl.lo}), rgb(${sl.hi},${sl.hi},${sl.hi}))`;
         $('lvReset-' + k).disabled = def;
         $('lvReset-' + k).classList.toggle('opacity-30', def);
+    }
+
+    function applyUnits() {
+        const max = units === '01' ? '1' : '255';
+        document.querySelectorAll('.units-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.units === units)));
+        SLOTS.forEach(k => {
+            ['num-', 'lo-', 'hi-'].forEach(p => { $(p + k).title = `0–${max} (↑↓ to adjust, Shift for bigger steps)`; });
+            $('lvReset-' + k).title = `Reset to 0–${max}`;
+            $('inv-' + k).title = `Invert (${max} − value), e.g. Roughness ↔ Smoothness`;
+        });
     }
 
     function renderSlot(k) {
@@ -1395,7 +1439,7 @@
             $('comp-' + k).classList.toggle('hidden', src.channels === 1);
         }
         $('range-' + k).value = sl.value;
-        $('num-' + k).value = sl.value;
+        $('num-' + k).value = fmtV(sl.value);
         $('inv-' + k).setAttribute('aria-pressed', String(sl.invert));
         renderLevels(k);
         drawTile(k);
@@ -1840,6 +1884,16 @@
 
         // Restore settings
         const saved = loadSettings();
+        if (saved.units === '255' || saved.units === '01') units = saved.units;
+        applyUnits();
+        document.querySelectorAll('.units-btn').forEach(b => b.addEventListener('click', () => {
+            if (units === b.dataset.units) return;
+            units = b.dataset.units;
+            applyUnits();
+            saveSettings();
+            renderAll();
+            track('value_scale', { scale: units === '01' ? '0-1' : '0-255' });
+        }));
         if (saved.preset && PRESETS[saved.preset]) state.preset = saved.preset;
         if (saved.filter === 'nearest' || saved.filter === 'smooth') state.filter = saved.filter;
         if (saved.size && saved.size !== 'original' && [...$('outputSize').options].some(o => o.value === saved.size)) $('outputSize').value = saved.size;
