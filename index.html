@@ -184,6 +184,16 @@
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
             transform: rotate(8deg);
         }
+        .promo-hat {
+            position: absolute;
+            top: -30px;
+            left: -22px;
+            width: 74px;
+            transform: rotate(-18deg);
+            filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+            pointer-events: none;
+            z-index: 1;
+        }
         /* Footer line: only where the side panel does not fit */
         .promo-footer { display: none; }
         @media (min-width: 640px) and (max-width: 1779px) {
@@ -262,6 +272,12 @@
 <a href="https://superhivemarket.com/products/quick-image-vectorizer-pro?utm_source=github_page&utm_medium=banner&utm_campaign=self_promo"
    target="_blank" rel="noopener" class="promo-panel promo-panel-right" id="promoPanelSelf">
     <span id="promoBadge" class="promo-badge" hidden></span>
+    <span id="promoHat" class="promo-hat" aria-hidden="true" hidden><svg viewBox="0 0 100 80" width="100%">
+        <path d="M12 60 Q28 14 68 8 Q94 4 92 26 Q82 16 72 30 Q68 44 74 60 Z" fill="#dc2626"/>
+        <path d="M44 60 Q50 30 68 8 Q60 30 74 60 Z" fill="#b91c1c"/>
+        <rect x="4" y="54" width="78" height="17" rx="8.5" fill="#f8fafc"/>
+        <circle cx="92" cy="26" r="9" fill="#f8fafc"/>
+    </svg></span>
     <video src="assets/media/vectorizer-demo.webm" autoplay muted loop playsinline></video>
     <div class="promo-caption">
         <strong>From flat to 3D in seconds</strong>
@@ -1840,6 +1856,8 @@
             }
             return on;
         };
+        const hatEnd = Date.parse((P.xmas || {}).until || '');
+        $('promoHat').hidden = !(hatEnd && Date.now() < hatEnd);
         // Re-check at the end time if the page is still open (only when it is within a day)
         if (applySale() && end && end - Date.now() < 864e5) setTimeout(applySale, end - Date.now() + 1000);
     }

@@ -5,10 +5,12 @@
 //   sale.until   : when the sale ends, with time zone offset. After that moment the
 //                  discount disappears automatically and the normal ad stays.
 //                  Format: 'YYYY-MM-DDTHH:MM:SS-03:00'  (-03:00 = Chile summer time)
+//   xmas.until   : Christmas hat on the banner until this moment (remove the line = no hat)
 //
 // Example for a new sale: sale: { percent: 25, until: '2027-01-15T23:59:00-03:00' }
 window.PROMO = {
     url: 'https://superhivemarket.com/products/quick-image-vectorizer-pro',
     name: 'Quick Image Vectorizer Pro for Blender',
-    sale: { percent: 40, until: '2026-11-30T12:00:00-03:00' }
+    sale: { percent: 50, until: '2026-12-31T23:59:00-03:00' },
+    xmas: { until: '2026-12-26T00:00:00-03:00' }
 };
